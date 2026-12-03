@@ -8,7 +8,7 @@
 //  - image:    (optional) Bild-URL oder Dateiname im Repo, z. B. "bilder/baum.jpg"
 // =====================================================================
 const QUIZ = {
-  title: "🎄 Das große Weihnachtsquiz 🎄",
+  title: "🎄 Das große Friendsmas-Weihnachtsquiz 🎄",
   defaultTime: 20,
   questions: [
     {
