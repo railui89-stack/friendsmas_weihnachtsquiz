@@ -18,10 +18,9 @@
     <div class="join-card">
       <div id="qr" class="qr"></div>
       <div class="join-text">
-        <div class="muted">QR-Code scannen oder öffnen:</div>
-        <div class="join-url" id="join-url">…</div>
-        <div class="muted">Raum-Code</div>
-        <div class="room-code" id="room-code">····</div>
+        <div class="join-big">📱 Mitspielen!</div>
+        <div>Handy-Kamera auf den<br>QR-Code richten</div>
+        <div class="muted join-small">Klappt mit WLAN und mobilen Daten</div>
       </div>
     </div>
     <div class="players-box">
@@ -70,10 +69,11 @@
 <button id="fs" class="btn ghost small fs" title="Vollbild (Taste F)">⛶ Vollbild</button>
 <button id="next" class="btn next">Quiz starten ▶</button>
 
-<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/paho-mqtt.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="questions.js"></script>
 <script src="common.js"></script>
+<script src="net.js"></script>
 <script src="host.js"></script>
 </body>
 </html>

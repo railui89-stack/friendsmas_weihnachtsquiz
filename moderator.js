@@ -4,11 +4,15 @@ const $ = s => document.querySelector(s);
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
-let room = (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "");
+const H = readHash();
+const room = (H.r || "").replace(/[^A-Za-z0-9_-]/g, "");
+const key = H.k || "";
 let pin = lsGet("xmasquiz-modpin") || "";
-let peer = null, conn = null, authed = false, failed = false, connecting = false;
-let lastReason = "";
-let retryTimer = null, timerInt = null, state = null, wakeLock = null;
+let myId = lsGet("xmasquiz-modid-" + room);
+if (!myId) { myId = "m" + randId(9).replace(/[^A-Za-z0-9]/g, "x"); lsSet("xmasquiz-modid-" + room, myId); }
+
+let chan = null, authed = false, fresh = true, stopped = false;
+let lastAck = 0, startedAt = 0, helloTimer = null, timerInt = null, state = null, wakeLock = null;
 
 const PHASE = { lobby: "Lobby – Gäste treten bei", pre: "Frage wird angezeigt …", question: "Frage läuft",
                 reveal: "Auflösung", board: "Zwischenstand", final: "Siegerehrung" };
@@ -16,7 +20,7 @@ const PHASE = { lobby: "Lobby – Gäste treten bei", pre: "Frage wird angezeigt
 function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id)); }
 function banner(on) { $("#banner").hidden = !on; }
 function loginError(msg) {
-  failed = true; connecting = false; authed = false; clearTimeout(retryTimer); banner(false);
+  stopped = true; authed = false; clearInterval(helloTimer); banner(false);
   $("#login-err").textContent = msg; show("m-login");
 }
 async function keepAwake() {
@@ -24,53 +28,43 @@ async function keepAwake() {
 }
 
 // ---------- Verbindung ----------
-function connect() {
-  if (connecting || failed) return;
-  connecting = true; clearTimeout(retryTimer);
-  const go = () => {
-    if (conn) { const old = conn; conn = null; try { old.close(); } catch (e) {} }
-    const c = peer.connect(PEER_PREFIX + room, { reliable: true });
-    conn = c;
-    const to = setTimeout(() => { if (c === conn && !c.open) { lastReason = "Zeitüberschreitung, ICE: " + iceState(c); dbg(lastReason); connecting = false; try { c.close(); } catch (e) {} lost(); } }, 12000);
-    c.on("open", () => { clearTimeout(to); connecting = false; lastReason = ""; dbg("Verbindung offen"); c.send({ t: "mod", pin }); });
-    c.on("data", onMsg);
-    c.on("close", () => { clearTimeout(to); if (c === conn) { lastReason = lastReason || "Verbindung geschlossen, ICE: " + iceState(c); conn = null; connecting = false; lost(); } });
-    c.on("error", err => { clearTimeout(to); if (c === conn) { lastReason = "Verbindungsfehler " + (err && err.type || "") + ", ICE: " + iceState(c); dbg(lastReason); conn = null; connecting = false; lost(); } });
-  };
-  if (peer && !peer.destroyed && peer.open) return go();
-  if (peer) { try { peer.destroy(); } catch (e) {} }
-  const p = new Peer(peerOpts());
-  peer = p;
-  p.on("open", () => { if (p === peer) go(); });
-  p.on("disconnected", () => { if (p === peer && !p.destroyed) setTimeout(() => !p.destroyed && p.reconnect(), 1000); });
-  p.on("error", err => {
-    if (p !== peer) return;
-    lastReason = "Peer-Fehler: " + err.type; dbg(lastReason + " " + (err.message || ""));
-    connecting = false;
-    if (err.type === "peer-unavailable" && !authed) loginError(`Raum „${room}“ nicht gefunden. Ist das Quiz am Fernseher geöffnet?`);
-    else { try { p.destroy(); } catch (e) {} lost(); }
-  });
+function start() {
+  stopped = false; authed = false; fresh = true; startedAt = Date.now(); lastAck = 0;
+  if (!chan) {
+    chan = new Channel(room, key, myId, "c/" + myId, onMsg, (st, info) => {
+      dbg("Verbindung: " + st + " " + (info || ""));
+      if (st === "connected") hello();
+      if (st === "error") loginError("Fehler: " + info);
+    });
+  } else hello();
+  clearInterval(helloTimer);
+  helloTimer = setInterval(tick, HELLO_MS);
 }
-function lost() {
-  if (failed) return;
-  if (!authed) { loginError("Verbindung fehlgeschlagen (" + (lastReason || "unbekannt") + "). Bitte WLAN prüfen und erneut versuchen."); return; }
-  banner(true);
-  clearTimeout(retryTimer);
-  retryTimer = setTimeout(connect, 2000);
+function hello() { if (!stopped && chan) chan.send("h", { t: "mhello", pin, fresh }); }
+function tick() {
+  if (stopped) return;
+  hello();
+  const silent = Date.now() - lastAck > 12000;
+  if (authed) banner(silent);
+  else if (silent && Date.now() - startedAt > 12000) $("#login-err").textContent = "Der Fernseher antwortet nicht. Ist das Quiz dort geöffnet? Ich versuche es weiter …";
 }
-function cmd(c, extra) { if (conn && conn.open) conn.send(Object.assign({ t: "cmd", c }, extra || {})); }
+function cmd(c, extra) {
+  if (!chan) return;
+  chan.send("h", Object.assign({ t: "cmd", c, pin, cid: randId(6) }, extra || {}));
+}
 
 // ---------- Nachrichten vom Fernseher ----------
 function onMsg(d) {
-  if (!d || typeof d !== "object") return;
-  if (d.t === "modok") { authed = true; banner(false); lsSet("xmasquiz-modpin", pin); show("m-main"); }
-  else if (d.t === "modbad") { loginError("Falsche PIN."); try { conn.close(); } catch (e) {} }
-  else if (d.t === "mstate") { state = d; render(); }
+  if (stopped) return;
+  lastAck = Date.now();
+  if (authed) banner(false);
+  if (d.t === "modok") { authed = true; fresh = false; $("#login-err").textContent = ""; lsSet("xmasquiz-modpin", pin); show("m-main"); }
+  else if (d.t === "modbad") loginError("Falsche PIN.");
+  else if (d.t === "mstate") { state = d; if (!authed) { authed = true; fresh = false; show("m-main"); } render(); }
 }
 
 function render() {
   const s = state;
-  $("#m-room").textContent = s.room;
   $("#m-online").textContent = `${s.online} von ${s.players.length} online`;
   let ph = PHASE[s.phase] || s.phase;
   if (s.q) ph = `Frage ${s.i + 1}/${s.total} · ${ph}`;
@@ -87,7 +81,6 @@ function render() {
     $("#m-info").textContent = s.q.info ? "💡 " + s.q.info : "";
   }
 
-  // Fortschritt während der Frage
   $("#m-progress").hidden = s.phase !== "question";
   clearInterval(timerInt);
   if (s.phase === "question") {
@@ -97,12 +90,10 @@ function render() {
     upd(); timerInt = setInterval(upd, 250);
   }
 
-  // Weiter-Button
   const nb = $("#m-next");
   nb.disabled = !s.nextLabel;
   nb.textContent = s.nextLabel || (s.phase === "pre" ? "Frage wird angezeigt …" : s.phase === "final" ? "Quiz beendet 🎉" : "…");
 
-  // Rangliste
   $("#m-players").innerHTML = s.players.length ? s.players.map(p =>
     `<button class="m-pl ${p.online ? "" : "off"}" data-pid="${esc(p.pid)}" data-name="${esc(p.name)}">` +
     `<span class="m-rk">${p.rank}.</span><span class="m-nm">${p.online ? "🟢" : "⚪"} ${esc(p.name)}` +
@@ -111,7 +102,12 @@ function render() {
 }
 
 // ---------- Bedienung ----------
-$("#m-next").addEventListener("click", () => { if (navigator.vibrate) navigator.vibrate(20); cmd("next"); });
+$("#m-next").addEventListener("click", () => {
+  if (navigator.vibrate) navigator.vibrate(20);
+  $("#m-next").disabled = true;            // gegen Doppeltippen; der Fernseher schickt gleich den neuen Stand
+  cmd("next");
+  setTimeout(() => { if (state && state.nextLabel) $("#m-next").disabled = false; }, 2500);
+});
 $("#m-players").addEventListener("click", e => {
   const b = e.target.closest(".m-pl"); if (!b) return;
   if (confirm(`„${b.dataset.name}“ aus dem Spiel entfernen?`)) cmd("kick", { pid: b.dataset.pid });
@@ -121,25 +117,20 @@ $("#m-reset").addEventListener("click", () => {
 });
 $("#login-form").addEventListener("submit", e => {
   e.preventDefault();
-  room = $("#room").value.toUpperCase().replace(/[^A-Z]/g, "");
   pin = $("#pin").value.trim();
-  if (room.length !== 4 || !pin) return;
-  history.replaceState(null, "", "?room=" + room + (DEBUG ? "&debug=1" : ""));
-  $("#login-err").textContent = "";
-  failed = false; authed = false;
+  if (!pin) return;
+  $("#login-err").textContent = "Verbinde …";
   keepAwake();
-  connect();
+  start();
 });
-$("#room").addEventListener("input", e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ""); });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "visible") return;
-  keepAwake();
-  if (authed && !failed && (!conn || !conn.open)) { connecting = false; connect(); }
+  if (document.visibilityState === "visible") { keepAwake(); hello(); }
 });
+window.addEventListener("pagehide", () => { if (chan && authed) chan.send("h", { t: "bye" }); });
 
 (function init() {
-  $("#room").value = room;
+  if (!room || !key) { $("#login-form").innerHTML = '<p class="m-err">Bitte den kleinen QR-Code „Moderation“ am Fernseher scannen.</p>'; return; }
+  if (!cryptoAvailable()) { $("#login-err").textContent = "Dieser Browser unterstützt keine Verschlüsselung."; return; }
   $("#pin").value = pin;
-  // Raum aus dem QR-Code + gespeicherte PIN → direkt verbinden
-  if (room && pin) { $("#login-form").requestSubmit ? $("#login-form").requestSubmit() : connect(); }
+  if (pin) { $("#login-err").textContent = "Verbinde …"; keepAwake(); start(); }   // gespeicherte PIN → direkt verbinden
 })();

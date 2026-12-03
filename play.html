@@ -21,9 +21,6 @@
 <section id="p-join" class="screen active">
   <h1 class="p-logo">🎄 Weihnachtsquiz</h1>
   <form id="join-form" class="card" autocomplete="off">
-    <label>Raum-Code
-      <input id="room" maxlength="4" inputmode="text" autocapitalize="characters" placeholder="ABCD" required>
-    </label>
     <label>Dein Name
       <input id="name" maxlength="16" placeholder="z. B. Oma Inge" required>
     </label>
@@ -32,7 +29,7 @@
 </section>
 
 <section id="p-connecting" class="screen">
-  <div class="spinner"></div><p>Verbinde …</p>
+  <div class="spinner"></div><p id="conn-text">Verbinde …</p>
 </section>
 
 <section id="p-wait" class="screen">
@@ -79,8 +76,9 @@
   <button class="btn" id="err-back">Zurück</button>
 </section>
 
-<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/paho-mqtt.min.js"></script>
 <script src="common.js"></script>
+<script src="net.js"></script>
 <script src="player.js"></script>
 </body>
 </html>

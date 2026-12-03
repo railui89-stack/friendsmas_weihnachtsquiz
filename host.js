@@ -7,14 +7,15 @@ var STORE = "xmasquiz-host-v2";
 var PRE_SECONDS = 4;            // Frage wird erst allein gezeigt, dann kommen die Antworten
 var FINAL_PHONE_DELAY = 4800;   // Handys erfahren ihren Platz erst nach der Podest-Show
 
-var players = new Map();        // pid -> {pid, name, score, streak, conn, rank, lastPoints, lastResult}
-var mods = new Set();           // verbundene Moderator-Handys
-var peer = null, roomCode = "", peerRetries = 0;
+var players = new Map();        // pid -> {pid, name, score, streak, lastSeen, rank, lastPoints, lastResult}
+var mods = new Map();           // Moderator-Handys: id -> zuletzt gesehen
+var chan = null, roomId = "", roomKey = "";
 var phase = "lobby";            // lobby | pre | question | reveal | board | final
 var qIndex = -1, nextIndex = 0;
 var qStart = 0, qTime = 20, timerId = null, preTimer = null, lastBeep = null;
 var answers = new Map();        // pid -> {a, ms}
 var lastCounts = null;
+var recentCmds = {};
 
 // ---------- Fehler sichtbar machen (hilft beim Test am Fernseher) ----------
 window.addEventListener("error", function (e) { setStatus("Fehler: " + (e.message || e)); });
@@ -24,75 +25,48 @@ window.addEventListener("unhandledrejection", function (e) { setStatus("Fehler: 
 function save() {
   try {
     localStorage.setItem(STORE, JSON.stringify({
-      room: roomCode, nextIndex: nextIndex,
+      room: roomId, key: roomKey, nextIndex: nextIndex,
       players: Array.from(players.values()).map(function (p) { return { pid: p.pid, name: p.name, score: p.score, streak: p.streak }; })
     }));
   } catch (e) {}
 }
 function load() { try { return JSON.parse(localStorage.getItem(STORE)); } catch (e) { return null; } }
-function genCode() {
-  var L = "ABCDEFGHJKLMNPQRSTUVWXYZ", c = "";
-  for (var i = 0; i < 4; i++) c += L[Math.floor(Math.random() * L.length)];
-  return c;
-}
 
 // ---------- Verbindung ----------
 function setStatus(t) { $("#status").textContent = t || ""; }
 
-function startPeer() {
-  setStatus("Verbinde mit dem Server …");
-  var p;
-  try { p = new Peer(PEER_PREFIX + roomCode, peerOpts()); }
-  catch (e) { setStatus("Dieser Browser kann keine Verbindungen aufbauen: " + e.message); return; }
-  peer = p;
-  p.on("open", function () { peerRetries = 0; setStatus(""); renderJoin(); save(); });
-  p.on("connection", function (conn) {
-    dbg("Eingehende Verbindung von " + conn.peer);
-    conn.on("open", function () { dbg("Verbindung offen: " + conn.peer); });
-    conn.on("data", function (d) { onData(conn, d); });
-    conn.on("close", function () { onClose(conn); });
-    conn.on("error", function () { onClose(conn); });
+function startChannel() {
+  if (!cryptoAvailable()) { setStatus("Dieser Browser unterstützt keine Verschlüsselung (WebCrypto) – Seite bitte über https öffnen."); return; }
+  chan = new Channel(roomId, roomKey, "host", "h", onData, function (state, info) {
+    dbg("Verbindung: " + state + " " + (info || ""));
+    if (state === "connected") setStatus("");
+    else if (state === "connecting") setStatus("Verbinde mit " + info + " …");
+    else if (state === "lost") setStatus("Verbindung unterbrochen – verbinde neu …");
+    else if (state === "failed") setStatus("Keine Verbindung (" + info + ") – versuche es weiter …");
+    else if (state === "error") setStatus("Fehler: " + info);
   });
-  p.on("disconnected", function () {
-    if (p !== peer || p.destroyed) return;
-    setStatus("Verbindung zum Server unterbrochen – verbinde neu …");
-    setTimeout(function () { if (p === peer && !p.destroyed) p.reconnect(); }, 1500);
-  });
-  p.on("error", function (err) {
-    if (p !== peer) return;
-    if (err.type === "unavailable-id") {
-      // Nach einem Neuladen ist die alte Raum-ID oft noch kurz belegt.
-      p.destroy();
-      if (++peerRetries <= 8) {
-        setStatus("Raum " + roomCode + " ist noch belegt – neuer Versuch (" + peerRetries + "/8) …");
-        setTimeout(startPeer, 4000);
-      } else { roomCode = genCode(); peerRetries = 0; startPeer(); }
-    } else if (["network", "server-error", "socket-error", "socket-closed"].indexOf(err.type) >= 0) {
-      setStatus("Netzwerkproblem – versuche es weiter …");
-    } else if (err.type === "browser-incompatible") {
-      setStatus("Dieser Browser unterstützt kein WebRTC.");
-    } else { console.warn("PeerJS:", err.type, err); setStatus("Verbindungsfehler: " + err.type); }
-  });
+  renderJoin();
 }
 
 function qrSvg(url) {
   var qr = qrcode(0, "M"); qr.addData(url); qr.make();
   return qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
 }
+function joinUrl(page) {
+  // Raum und Schlüssel stehen hinter dem # – dieser Teil wird nie an einen Server geschickt.
+  return new URL(page + (DEBUG ? "?debug=1" : ""), location.href).href.replace(/#.*$/, "") +
+    "#r=" + roomId + "&k=" + roomKey;
+}
 function renderJoin() {
-  var dq = DEBUG ? "&debug=1" : "";
-  var url = new URL("play.html?room=" + roomCode + dq, location.href).href;
-  $("#join-url").textContent = url.replace(/^https?:\/\//, "").replace(/\?.*$/, "");
-  $("#room-code").textContent = roomCode;
   try {
-    $("#qr").innerHTML = qrSvg(url);
-    $("#mod-qr").innerHTML = qrSvg(new URL("moderator.html?room=" + roomCode + dq, location.href).href);
+    $("#qr").innerHTML = qrSvg(joinUrl("play.html"));
+    $("#mod-qr").innerHTML = qrSvg(joinUrl("moderator.html"));
   } catch (e) { $("#qr").textContent = "QR-Code konnte nicht erzeugt werden"; }
 }
 
-function send(p, msg) { if (p && p.conn && p.conn.open) { try { p.conn.send(msg); } catch (e) {} } }
-function broadcast(fn) { players.forEach(function (p) { send(p, fn(p)); }); }
-function isOnline(p) { return !!(p.conn && p.conn.open); }
+function send(p, msg) { if (chan && p) chan.send("c/" + p.pid, msg); }
+function broadcast(fn) { players.forEach(function (p) { if (isOnline(p)) send(p, fn(p)); }); }
+function isOnline(p) { return !!p.lastSeen && Date.now() - p.lastSeen < ONLINE_MS; }
 function onlineCount() { var n = 0; players.forEach(function (p) { if (isOnline(p)) n++; }); return n; }
 
 function uniqueName(name) {
@@ -102,43 +76,50 @@ function uniqueName(name) {
   for (var i = 2; ; i++) if (!taken[(name + " " + i).toLowerCase()]) return name + " " + i;
 }
 
-function onData(conn, d) {
-  if (!d || typeof d !== "object") return;
-  if (d.t === "mod") {                          // Moderator meldet sich an
-    if (String(d.pin) === String(MODERATOR_PIN)) {
-      conn.isMod = true; mods.add(conn);
-      conn.send({ t: "modok" });
-      updateModUi(); pushMod();
-    } else { conn.send({ t: "modbad" }); }
-    return;
-  }
-  if (d.t === "cmd") {                          // Befehl vom Moderator
-    if (!conn.isMod) return;
+function onData(d) {
+  if (!d || typeof d !== "object" || !d.f) return;
+  var from = String(d.f).slice(0, 40);
+
+  if (d.t === "mhello" || d.t === "cmd") {             // Moderator
+    if (String(d.pin) !== String(MODERATOR_PIN)) { chan.send("c/" + from, { t: "modbad" }); return; }
+    var wasOn = modIsOnline(from);
+    mods.set(from, Date.now());
+    if (d.t === "mhello") {
+      chan.send("c/" + from, { t: "ack" });
+      if (!wasOn || d.fresh) { chan.send("c/" + from, { t: "modok" }); updateModUi(); pushMod(); }
+      return;
+    }
+    if (recentCmds[d.cid]) return;                     // Befehl nur einmal ausführen
+    recentCmds[d.cid] = Date.now();
     unlockAudio();
     if (d.c === "next") next();
     else if (d.c === "kick") kick(d.pid);
     else if (d.c === "reset") resetGame();
+    if (!wasOn) updateModUi();
     return;
   }
-  if (d.t === "join") {
-    var pid = String(d.pid || "").slice(0, 64);
-    if (!pid) return;
-    var p = players.get(pid);
-    if (p) {
-      if (p.conn && p.conn !== conn) { try { p.conn.close(); } catch (e) {} }
-      p.conn = conn;
-    } else {
+
+  if (d.t === "hello") {                               // Gast meldet sich (alle 4 Sekunden)
+    var p = players.get(from);
+    var wasOnline = p && isOnline(p);
+    if (!p) {
       var name = uniqueName(String(d.name || "").trim().slice(0, 16) || "Gast");
-      p = { pid: pid, name: name, score: 0, streak: 0, conn: conn };
-      players.set(pid, p);
+      p = { pid: from, name: name, score: 0, streak: 0 };
+      players.set(from, p);
     }
-    conn.pid = pid;
-    send(p, { t: "welcome", name: p.name, score: p.score });
-    syncPlayer(p);
-    renderPlayers(); save(); pushMod();
+    p.lastSeen = Date.now();
+    send(p, { t: "ack" });
+    if (!wasOnline || d.fresh) {
+      send(p, { t: "welcome", name: p.name, score: p.score });
+      syncPlayer(p);
+      renderPlayers(); save(); pushMod();
+    }
   } else if (d.t === "answer") {
-    var pl = players.get(conn.pid);
-    if (!pl || phase !== "question" || d.i !== qIndex || answers.has(pl.pid)) return;
+    var pl = players.get(from);
+    if (!pl) return;
+    pl.lastSeen = Date.now();
+    if (phase !== "question" || d.i !== qIndex) return;
+    if (answers.has(pl.pid)) { send(pl, { t: "answered" }); return; }
     var a = Number(d.a);
     if (!(a >= 0 && a < QS[qIndex].answers.length)) return;
     answers.set(pl.pid, { a: a, ms: Date.now() - qStart });
@@ -147,14 +128,23 @@ function onData(conn, d) {
     beep(880, 0.05, 0, "sine", 0.06);
     pushMod();
     if (answers.size >= onlineCount()) setTimeout(endQuestion, 400);
+  } else if (d.t === "bye") {
+    var pb = players.get(from);
+    if (pb) { pb.lastSeen = 0; renderPlayers(); pushMod(); }
+    if (mods.has(from)) { mods.delete(from); updateModUi(); }
   }
 }
 
-function onClose(conn) {
-  if (conn.isMod) { mods.delete(conn); updateModUi(); return; }
-  var p = players.get(conn.pid);
-  if (p && p.conn === conn) { p.conn = null; renderPlayers(); pushMod(); }
-}
+// Regelmäßig prüfen, wer noch da ist
+var lastOnlineSig = "";
+setInterval(function () {
+  var sig = "";
+  players.forEach(function (p) { sig += isOnline(p) ? "1" : "0"; });
+  sig += "|" + (modOnline() ? 1 : 0);
+  if (sig !== lastOnlineSig) { lastOnlineSig = sig; renderPlayers(); updateModUi(); }
+  var now = Date.now();
+  for (var k in recentCmds) if (now - recentCmds[k] > 60000) delete recentCmds[k];
+}, 2000);
 
 // Bringt ein (wieder-)verbundenes Handy auf den aktuellen Stand.
 function syncPlayer(p) {
@@ -168,14 +158,15 @@ function syncPlayer(p) {
 }
 
 // ---------- Moderator ----------
-function modOnline() { var n = 0; mods.forEach(function (c) { if (c.open) n++; }); return n > 0; }
+function modIsOnline(id) { var t = mods.get(id); return !!t && Date.now() - t < ONLINE_MS; }
+function modOnline() { var on = false; mods.forEach(function (t, id) { if (modIsOnline(id)) on = true; }); return on; }
 
 function pushMod() {
-  if (!mods.size) return;
+  if (!mods.size || !chan) return;
   var q = qIndex >= 0 && qIndex < QS.length ? QS[qIndex] : null;
   var list = ranked();
   var msg = {
-    t: "mstate", room: roomCode, phase: phase, nextLabel: nextLabel(),
+    t: "mstate", phase: phase, nextLabel: nextLabel(),
     i: qIndex, total: QS.length, nextIndex: nextIndex,
     q: q && phase !== "lobby" && phase !== "final" ? { question: q.question, answers: q.answers, correct: q.correct, info: q.info || "" } : null,
     answered: answers.size, online: onlineCount(),
@@ -187,12 +178,11 @@ function pushMod() {
                answered: phase === "question" ? answers.has(p.pid) : null };
     })
   };
-  mods.forEach(function (c) { if (c.open) { try { c.send(msg); } catch (e) {} } });
+  mods.forEach(function (t, id) { if (modIsOnline(id)) chan.send("c/" + id, JSON.parse(JSON.stringify(msg))); });
 }
 
 function updateModUi() {
-  var on = modOnline();
-  $("#mod-card").classList.toggle("connected", on);
+  $("#mod-card").classList.toggle("connected", modOnline());
   updateNext();
 }
 
@@ -389,7 +379,6 @@ function showFinal() {
 function kick(pid) {
   var p = players.get(pid); if (!p) return;
   send(p, { t: "kicked" });
-  setTimeout(function () { try { if (p.conn) p.conn.close(); } catch (e) {} }, 300);
   players.delete(pid); answers.delete(pid);
   renderPlayers(); save(); pushMod();
 }
@@ -466,13 +455,16 @@ window.addEventListener("beforeunload", function (e) {
 (function init() {
   $("#quiz-title").textContent = QUIZ.title;
   var s = load();
-  if (s && s.room) {
-    roomCode = s.room; nextIndex = s.nextIndex || 0;
+  if (s && s.room && s.key) {
+    roomId = s.room; roomKey = s.key; nextIndex = s.nextIndex || 0;
     (s.players || []).forEach(function (p) {
-      players.set(p.pid, { pid: p.pid, name: p.name, score: p.score, streak: p.streak, conn: null });
+      players.set(p.pid, { pid: p.pid, name: p.name, score: p.score, streak: p.streak, lastSeen: 0 });
     });
-  } else roomCode = genCode();
+  } else if (cryptoAvailable()) {
+    roomId = randId(6); roomKey = randId(16);   // 128-Bit-Schlüssel
+    save();
+  }
   startSnow($("#snow"), 70);
   showLobby();
-  startPeer();
+  startChannel();
 })();

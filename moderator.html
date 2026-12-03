@@ -18,9 +18,6 @@
 <section id="m-login" class="screen active">
   <h1 class="p-logo">🎙️ Moderation</h1>
   <form id="login-form" class="card" autocomplete="off">
-    <label>Raum-Code
-      <input id="room" maxlength="4" autocapitalize="characters" placeholder="ABCD" required>
-    </label>
     <label>Moderator-PIN
       <input id="pin" inputmode="numeric" maxlength="12" placeholder="••••" required>
     </label>
@@ -30,7 +27,7 @@
 </section>
 
 <section id="m-main" class="screen m-main">
-  <header class="m-head"><span>Raum <b id="m-room"></b></span><span id="m-online"></span></header>
+  <header class="m-head"><span>🎙️ Moderation</span><span id="m-online"></span></header>
   <div class="m-phase" id="m-phase"></div>
   <div class="m-q" id="m-q" hidden>
     <div class="m-qtext" id="m-qtext"></div>
@@ -46,8 +43,9 @@
   <button class="btn ghost m-reset" id="m-reset">Neue Runde (Punkte auf 0)</button>
 </section>
 
-<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/paho-mqtt.min.js"></script>
 <script src="common.js"></script>
+<script src="net.js"></script>
 <script src="moderator.js"></script>
 </body>
 </html>
