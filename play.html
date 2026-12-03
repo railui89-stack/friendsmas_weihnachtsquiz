@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b3d2e">
+<title>Weihnachtsquiz – Mitspielen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="player">
+<canvas id="snow"></canvas>
+
+<header class="p-head" id="p-head" hidden>
+  <span id="me"></span><span><b id="myscore">0</b> Pkt.</span>
+</header>
+<div class="banner" id="banner" hidden>Verbindung weg – verbinde neu …</div>
+
+<section id="p-join" class="screen active">
+  <h1 class="p-logo">🎄 Weihnachtsquiz</h1>
+  <form id="join-form" class="card" autocomplete="off">
+    <label>Raum-Code
+      <input id="room" maxlength="4" inputmode="text" autocapitalize="characters" placeholder="ABCD" required>
+    </label>
+    <label>Dein Name
+      <input id="name" maxlength="16" placeholder="z. B. Oma Inge" required>
+    </label>
+    <button class="btn big" type="submit">Mitspielen</button>
+  </form>
+</section>
+
+<section id="p-connecting" class="screen">
+  <div class="spinner"></div><p>Verbinde …</p>
+</section>
+
+<section id="p-wait" class="screen">
+  <div class="big-emoji">📺</div>
+  <h2>Du bist dabei!</h2>
+  <p>Schau auf den Fernseher – gleich geht’s los.</p>
+</section>
+
+<section id="p-pre" class="screen">
+  <div class="p-qnum" id="pre-num"></div>
+  <h2>Bereit machen …</h2>
+  <p>Lies die Frage auf dem Fernseher.</p>
+</section>
+
+<section id="p-question" class="screen">
+  <div class="p-qnum" id="p-qnum"></div>
+  <div class="p-tbar"><div id="p-tbar"></div></div>
+  <div class="p-answers" id="p-answers"></div>
+</section>
+
+<section id="p-answered" class="screen">
+  <div class="chosen" id="chosen"></div>
+  <h2>Antwort ist raus!</h2>
+  <p>Warte auf die anderen …</p>
+</section>
+
+<section id="p-result" class="screen">
+  <div class="big-emoji" id="r-emoji"></div>
+  <h2 id="r-title"></h2>
+  <div class="r-points" id="r-points"></div>
+  <div class="r-streak" id="r-streak"></div>
+  <p id="r-rank"></p>
+</section>
+
+<section id="p-final" class="screen">
+  <div class="big-emoji" id="f-emoji"></div>
+  <h2 id="f-title"></h2>
+  <p id="f-sub"></p>
+</section>
+
+<section id="p-error" class="screen">
+  <div class="big-emoji">⚠️</div>
+  <p id="err-text"></p>
+  <button class="btn" id="err-back">Zurück</button>
+</section>
+
+<script src="vendor/peerjs.min.js"></script>
+<script src="common.js"></script>
+<script src="player.js"></script>
+</body>
+</html>
