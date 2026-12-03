@@ -7,6 +7,7 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 let room = (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "");
 let pin = lsGet("xmasquiz-modpin") || "";
 let peer = null, conn = null, authed = false, failed = false, connecting = false;
+let lastReason = "";
 let retryTimer = null, timerInt = null, state = null, wakeLock = null;
 
 const PHASE = { lobby: "Lobby – Gäste treten bei", pre: "Frage wird angezeigt …", question: "Frage läuft",
@@ -30,20 +31,21 @@ function connect() {
     if (conn) { const old = conn; conn = null; try { old.close(); } catch (e) {} }
     const c = peer.connect(PEER_PREFIX + room, { reliable: true });
     conn = c;
-    const to = setTimeout(() => { if (c === conn && !c.open) { connecting = false; try { c.close(); } catch (e) {} lost(); } }, 9000);
-    c.on("open", () => { clearTimeout(to); connecting = false; c.send({ t: "mod", pin }); });
+    const to = setTimeout(() => { if (c === conn && !c.open) { lastReason = "Zeitüberschreitung, ICE: " + iceState(c); dbg(lastReason); connecting = false; try { c.close(); } catch (e) {} lost(); } }, 12000);
+    c.on("open", () => { clearTimeout(to); connecting = false; lastReason = ""; dbg("Verbindung offen"); c.send({ t: "mod", pin }); });
     c.on("data", onMsg);
-    c.on("close", () => { clearTimeout(to); if (c === conn) { conn = null; connecting = false; lost(); } });
-    c.on("error", () => { clearTimeout(to); if (c === conn) { conn = null; connecting = false; lost(); } });
+    c.on("close", () => { clearTimeout(to); if (c === conn) { lastReason = lastReason || "Verbindung geschlossen, ICE: " + iceState(c); conn = null; connecting = false; lost(); } });
+    c.on("error", err => { clearTimeout(to); if (c === conn) { lastReason = "Verbindungsfehler " + (err && err.type || "") + ", ICE: " + iceState(c); dbg(lastReason); conn = null; connecting = false; lost(); } });
   };
   if (peer && !peer.destroyed && peer.open) return go();
   if (peer) { try { peer.destroy(); } catch (e) {} }
-  const p = new Peer();
+  const p = new Peer(peerOpts());
   peer = p;
   p.on("open", () => { if (p === peer) go(); });
   p.on("disconnected", () => { if (p === peer && !p.destroyed) setTimeout(() => !p.destroyed && p.reconnect(), 1000); });
   p.on("error", err => {
     if (p !== peer) return;
+    lastReason = "Peer-Fehler: " + err.type; dbg(lastReason + " " + (err.message || ""));
     connecting = false;
     if (err.type === "peer-unavailable" && !authed) loginError(`Raum „${room}“ nicht gefunden. Ist das Quiz am Fernseher geöffnet?`);
     else { try { p.destroy(); } catch (e) {} lost(); }
@@ -51,7 +53,7 @@ function connect() {
 }
 function lost() {
   if (failed) return;
-  if (!authed) { loginError("Verbindung fehlgeschlagen. Bitte WLAN prüfen und erneut versuchen."); return; }
+  if (!authed) { loginError("Verbindung fehlgeschlagen (" + (lastReason || "unbekannt") + "). Bitte WLAN prüfen und erneut versuchen."); return; }
   banner(true);
   clearTimeout(retryTimer);
   retryTimer = setTimeout(connect, 2000);
@@ -122,7 +124,7 @@ $("#login-form").addEventListener("submit", e => {
   room = $("#room").value.toUpperCase().replace(/[^A-Z]/g, "");
   pin = $("#pin").value.trim();
   if (room.length !== 4 || !pin) return;
-  history.replaceState(null, "", "?room=" + room);
+  history.replaceState(null, "", "?room=" + room + (DEBUG ? "&debug=1" : ""));
   $("#login-err").textContent = "";
   failed = false; authed = false;
   keepAwake();

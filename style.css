@@ -181,3 +181,5 @@ body {
 .m-sc { font-weight: 900; }
 .m-reset { margin-top: 24px; flex-shrink: 0; }
 .m-err { color: #ffb3b3; font-weight: 700; min-height: 1em; }
+#dbg { position: fixed; left: 0; right: 0; bottom: 0; max-height: 38vh; overflow: auto; z-index: 99; margin: 0; padding: 6px 8px; background: rgba(0,0,0,.85); color: #9f9; font: 11px/1.35 monospace; white-space: pre-wrap; word-break: break-all; pointer-events: none; }
+.host #dbg { font-size: 1.5vh; }

@@ -10,6 +10,7 @@ let myName = lsGet("xmasquiz-name") || "";
 let pid = "";
 let peer = null, conn = null;
 let joined = false, failed = false, connecting = false;
+let lastReason = "";
 let retryTimer = null, qTimer = null, curQ = null, wakeLock = null;
 
 function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id)); }
@@ -34,22 +35,23 @@ function connect() {
     const c = peer.connect(PEER_PREFIX + room, { reliable: true });
     conn = c;
     const to = setTimeout(() => {
-      if (c === conn && !c.open) { connecting = false; try { c.close(); } catch (e) {} lost(); }
-    }, 9000);
-    c.on("open", () => { clearTimeout(to); connecting = false; c.send({ t: "join", pid, name: myName }); });
+      if (c === conn && !c.open) { lastReason = "Zeitüberschreitung, ICE: " + iceState(c); dbg(lastReason); connecting = false; try { c.close(); } catch (e) {} lost(); }
+    }, 12000);
+    c.on("open", () => { clearTimeout(to); connecting = false; lastReason = ""; dbg("Verbindung offen"); c.send({ t: "join", pid, name: myName }); });
     c.on("data", onMsg);
-    c.on("close", () => { clearTimeout(to); if (c === conn) { conn = null; connecting = false; lost(); } });
-    c.on("error", () => { clearTimeout(to); if (c === conn) { conn = null; connecting = false; lost(); } });
+    c.on("close", () => { clearTimeout(to); if (c === conn) { lastReason = lastReason || "Verbindung geschlossen, ICE: " + iceState(c); conn = null; connecting = false; lost(); } });
+    c.on("error", err => { clearTimeout(to); if (c === conn) { lastReason = "Verbindungsfehler " + (err && err.type || "") + ", ICE: " + iceState(c); dbg(lastReason); conn = null; connecting = false; lost(); } });
   };
 
   if (peer && !peer.destroyed && peer.open) return go();
   if (peer) { try { peer.destroy(); } catch (e) {} }
-  const p = new Peer();
+  const p = new Peer(peerOpts());
   peer = p;
   p.on("open", () => { if (p === peer) go(); });
   p.on("disconnected", () => { if (p === peer && !p.destroyed) setTimeout(() => !p.destroyed && p.reconnect(), 1000); });
   p.on("error", err => {
     if (p !== peer) return;
+    lastReason = "Peer-Fehler: " + err.type; dbg(lastReason + " " + (err.message || ""));
     connecting = false;
     if (err.type === "peer-unavailable" && !joined) {
       showError(`Raum „${room}“ nicht gefunden. Stimmt der Code und läuft das Quiz auf dem Fernseher?`);
@@ -64,7 +66,7 @@ function connect() {
 
 function lost() {
   if (failed) return;
-  if (!joined) { showError("Verbindung fehlgeschlagen. Bitte prüfe das WLAN und versuche es noch einmal."); return; }
+  if (!joined) { showError("Verbindung fehlgeschlagen (" + (lastReason || "unbekannt") + "). Bitte prüfe das WLAN und versuche es noch einmal."); return; }
   banner(true);
   clearTimeout(retryTimer);
   retryTimer = setTimeout(connect, 2000);
@@ -171,7 +173,7 @@ $("#join-form").addEventListener("submit", e => {
   const key = "xmasquiz-pid-" + room + "-" + myName.toLowerCase();
   pid = lsGet(key);
   if (!pid) { pid = Math.random().toString(36).slice(2) + Date.now().toString(36); lsSet(key, pid); }
-  history.replaceState(null, "", "?room=" + room);
+  history.replaceState(null, "", "?room=" + room + (DEBUG ? "&debug=1" : ""));
   failed = false; joined = false;
   show("p-connecting");
   keepAwake();

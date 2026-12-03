@@ -31,3 +31,27 @@ function startSnow(canvas, count) {
     requestAnimationFrame(loop);
   })();
 }
+
+// ---------- Diagnose: URL mit ?debug=1 öffnen → Verbindungsprotokoll wird eingeblendet ----------
+var DEBUG = /[?&]debug/.test(location.search);
+function dbg(m) {
+  if (!DEBUG) return;
+  var el = document.getElementById("dbg");
+  if (!el) { el = document.createElement("pre"); el.id = "dbg"; document.body.appendChild(el); }
+  var t = new Date().toTimeString().slice(0, 8);
+  el.textContent = (t + " " + String(m).slice(0, 300) + "\n" + el.textContent).slice(0, 8000);
+}
+function peerOpts() {
+  if (!DEBUG) return { debug: 0 };
+  return { debug: 3, logFunction: function () {
+    dbg(Array.prototype.slice.call(arguments).map(function (a) {
+      try { return typeof a === "object" ? JSON.stringify(a) : String(a); } catch (e) { return String(a); }
+    }).join(" "));
+  } };
+}
+function iceState(c) {
+  try { return c && c.peerConnection ? c.peerConnection.iceConnectionState : "keine"; } catch (e) { return "?"; }
+}
+window.addEventListener("error", function (e) { dbg("JS-Fehler: " + e.message); });
+window.addEventListener("unhandledrejection", function (e) { dbg("Promise-Fehler: " + (e.reason && e.reason.message || e.reason)); });
+if (DEBUG) window.addEventListener("load", function () { dbg("Browser: " + navigator.userAgent); dbg("WebRTC: " + (typeof RTCPeerConnection)); });

@@ -18,6 +18,7 @@ var lastCounts = null;
 
 // ---------- Fehler sichtbar machen (hilft beim Test am Fernseher) ----------
 window.addEventListener("error", function (e) { setStatus("Fehler: " + (e.message || e)); });
+window.addEventListener("unhandledrejection", function (e) { setStatus("Fehler: " + (e.reason && e.reason.message || e.reason)); });
 
 // ---------- Speichern (übersteht ein Neuladen der Seite) ----------
 function save() {
@@ -41,11 +42,13 @@ function setStatus(t) { $("#status").textContent = t || ""; }
 function startPeer() {
   setStatus("Verbinde mit dem Server …");
   var p;
-  try { p = new Peer(PEER_PREFIX + roomCode); }
+  try { p = new Peer(PEER_PREFIX + roomCode, peerOpts()); }
   catch (e) { setStatus("Dieser Browser kann keine Verbindungen aufbauen: " + e.message); return; }
   peer = p;
   p.on("open", function () { peerRetries = 0; setStatus(""); renderJoin(); save(); });
   p.on("connection", function (conn) {
+    dbg("Eingehende Verbindung von " + conn.peer);
+    conn.on("open", function () { dbg("Verbindung offen: " + conn.peer); });
     conn.on("data", function (d) { onData(conn, d); });
     conn.on("close", function () { onClose(conn); });
     conn.on("error", function () { onClose(conn); });
@@ -68,7 +71,7 @@ function startPeer() {
       setStatus("Netzwerkproblem – versuche es weiter …");
     } else if (err.type === "browser-incompatible") {
       setStatus("Dieser Browser unterstützt kein WebRTC.");
-    } else { console.warn("PeerJS:", err.type, err); }
+    } else { console.warn("PeerJS:", err.type, err); setStatus("Verbindungsfehler: " + err.type); }
   });
 }
 
@@ -77,12 +80,13 @@ function qrSvg(url) {
   return qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
 }
 function renderJoin() {
-  var url = new URL("play.html?room=" + roomCode, location.href).href;
+  var dq = DEBUG ? "&debug=1" : "";
+  var url = new URL("play.html?room=" + roomCode + dq, location.href).href;
   $("#join-url").textContent = url.replace(/^https?:\/\//, "").replace(/\?.*$/, "");
   $("#room-code").textContent = roomCode;
   try {
     $("#qr").innerHTML = qrSvg(url);
-    $("#mod-qr").innerHTML = qrSvg(new URL("moderator.html?room=" + roomCode, location.href).href);
+    $("#mod-qr").innerHTML = qrSvg(new URL("moderator.html?room=" + roomCode + dq, location.href).href);
   } catch (e) { $("#qr").textContent = "QR-Code konnte nicht erzeugt werden"; }
 }
 
