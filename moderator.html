@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b3d2e">
+<meta name="robots" content="noindex">
+<title>Weihnachtsquiz – Moderation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Baloo+2:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="player mod">
+
+<div class="banner" id="banner" hidden>Verbindung zum Fernseher weg – verbinde neu …</div>
+
+<section id="m-login" class="screen active">
+  <div class="p-brand"><svg class="santa-hat" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M14 44C14 25 28 12 46 14C42 22 44 34 52 42L14 44Z" fill="#e63946" stroke="#071912" stroke-width="2.5" stroke-linejoin="round"/><circle cx="50" cy="15" r="6.5" fill="#ffffff" stroke="#071912" stroke-width="2.5"/><rect x="9" y="40" width="46" height="11" rx="5.5" fill="#ffffff" stroke="#071912" stroke-width="2.5"/></svg><h1 class="p-logo">Moderation</h1></div>
+  <form id="login-form" class="card" autocomplete="off">
+    <label>Moderator-PIN
+      <input id="pin" inputmode="numeric" maxlength="12" placeholder="••••" required>
+    </label>
+    <button class="btn big" type="submit">Verbinden</button>
+    <p class="m-err" id="login-err"></p>
+  </form>
+</section>
+
+<section id="m-main" class="screen m-main">
+  <header class="m-head"><span>🎙️ Moderation</span><span id="m-online"></span></header>
+  <div class="m-phase" id="m-phase"></div>
+  <div class="m-q" id="m-q" hidden>
+    <div class="m-qtext" id="m-qtext"></div>
+    <div class="m-answers" id="m-answers"></div>
+    <div class="m-info" id="m-info"></div>
+  </div>
+  <div class="m-progress" id="m-progress" hidden>
+    <span id="m-answered"></span><span id="m-timer"></span>
+  </div>
+  <button class="btn big m-next" id="m-next">Weiter ▶</button>
+  <h3 class="m-sub">Rangliste <small>(antippen zum Entfernen)</small></h3>
+  <div class="m-players" id="m-players"></div>
+  <button class="btn ghost m-reset" id="m-reset">Neue Runde (Punkte auf 0)</button>
+</section>
+
+<script src="vendor/paho-mqtt.min.js"></script>
+<script src="common.js"></script>
+<script src="net.js"></script>
+<script src="moderator.js"></script>
+</body>
+</html>

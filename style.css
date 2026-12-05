@@ -1,0 +1,304 @@
+/* =====================================================================
+   Look angelehnt an „Quiz Show – X-Mas Special Edition“
+   Hinweis: Für den Fernseher-Browser (Tizen, Stand 2020) bewusst ohne
+   flex-gap, inset, clamp() – daher Abstände über margin.
+   ===================================================================== */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg-1: #0b261d; --bg-2: #061510;
+  --card: #123328; --card-2: #0d261e; --edge: #235947;
+  --gold: #ffd15c; --crimson: #e63946; --ice: #48cae4; --pine: #2ec4b6;
+  --green: #4ade80; --red: #ff6b6b;
+  --text: #f8fafc; --dim: #b7d4c8; --ink: #071912;
+  --c0: #e63946; --c1: #48cae4; --c2: #ffd15c; --c3: #4ade80;
+}
+html, body { height: 100%; }
+body {
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--text); overflow: hidden; -webkit-tap-highlight-color: transparent;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 209, 92, .2), transparent 48%),
+    radial-gradient(circle at 18% 12%, rgba(230, 57, 70, .22), transparent 55%),
+    radial-gradient(circle at 85% 15%, rgba(72, 202, 228, .16), transparent 50%),
+    linear-gradient(180deg, var(--bg-1), var(--bg-2));
+  background-attachment: fixed;
+}
+/* Leuchtender Gitterboden */
+body::before {
+  content: ""; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 209, 92, .26) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(72, 202, 228, .22) 1px, transparent 1px);
+  background-size: 60px 60px; background-position: center bottom;
+  -webkit-mask-image: linear-gradient(to top, black 0%, transparent 55%);
+  mask-image: linear-gradient(to top, black 0%, transparent 55%);
+  transform: perspective(400px) rotateX(62deg) scale(1.6); transform-origin: bottom;
+}
+#snow { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+[hidden] { display: none !important; }
+.screen { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 3vh 3vw; z-index: 2; text-align: center; }
+.screen.active { display: flex; }
+.muted { color: var(--dim); }
+
+/* ---------- Lichterkette ---------- */
+.fairy-lights { position: fixed; top: 0; left: 0; right: 0; height: 36px; z-index: 6; pointer-events: none; display: flex; justify-content: space-around; align-items: flex-start; overflow: hidden; padding: 0 10px; }
+.fairy-lights::before { content: ""; position: absolute; top: -12px; left: -2%; right: -2%; height: 24px; border-bottom: 2px solid rgba(35, 89, 71, .9); border-radius: 50%; }
+.bulb { position: relative; width: 12px; height: 18px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; margin-top: 8px; animation: twinkle 1.8s infinite alternate ease-in-out; }
+.bulb::before { content: ""; position: absolute; top: -4px; left: 3px; width: 6px; height: 5px; background: #1b4332; border-radius: 2px; }
+.bulb:nth-child(4n+1) { background: var(--crimson); box-shadow: 0 0 12px 3px rgba(230, 57, 70, .75); animation-delay: 0s; }
+.bulb:nth-child(4n+2) { background: var(--gold); box-shadow: 0 0 12px 3px rgba(255, 209, 92, .8); animation-delay: .45s; }
+.bulb:nth-child(4n+3) { background: var(--ice); box-shadow: 0 0 12px 3px rgba(72, 202, 228, .75); animation-delay: .9s; }
+.bulb:nth-child(4n+4) { background: var(--green); box-shadow: 0 0 12px 3px rgba(74, 222, 128, .75); animation-delay: 1.35s; }
+@keyframes twinkle { 0% { opacity: .45; transform: scale(.92); } 100% { opacity: 1; transform: scale(1.06); } }
+
+/* ---------- Karten mit Zuckerstangen-Rand ---------- */
+.join-card, .players-box, .q-text, .row, .mod-card, .card, .m-q {
+  background: linear-gradient(180deg, var(--card), var(--card-2));
+  border: 1px solid var(--edge); border-radius: 20px; position: relative; overflow: hidden;
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .65), 0 0 0 1px rgba(255, 209, 92, .16), 0 0 42px -12px rgba(230, 57, 70, .35);
+}
+.join-card::after, .players-box::after, .q-text::after, .mod-card::after, .card::after, .m-q::after {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px; z-index: 2; pointer-events: none;
+  background: repeating-linear-gradient(-45deg, var(--crimson), var(--crimson) 12px, #ffffff 12px, #ffffff 24px, #1b4332 24px, #1b4332 36px);
+}
+
+/* ---------- Farben der Antworten (Text dunkel auf hellen Farben) ---------- */
+.c0 { background: var(--c0); color: #fff; }
+.c1 { background: var(--c1); color: var(--ink); }
+.c2 { background: var(--c2); color: var(--ink); }
+.c3 { background: var(--c3); color: var(--ink); }
+
+/* ---------- Buttons im Cartoon-Stil ---------- */
+.btn {
+  font-family: "Baloo 2", "Inter", sans-serif; font-weight: 700; letter-spacing: .3px;
+  border: 2px solid var(--ink); border-radius: 12px; cursor: pointer;
+  color: #fff; background: var(--crimson); padding: .55em 1.4em;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, .45);
+}
+.btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 rgba(0, 0, 0, .45); }
+.btn.ghost { background: rgba(11, 38, 29, .85); border: 1.5px solid rgba(255, 209, 92, .35); color: var(--dim); box-shadow: none; }
+.btn.small { font-size: 14px; padding: .35em 1em; font-weight: 600; }
+
+/* ---------- Überschriften ---------- */
+.brand, .title, .p-logo {
+  font-family: "Luckiest Guy", "Baloo 2", "Arial Black", sans-serif; font-weight: 400; letter-spacing: .5px; line-height: 1.1;
+  background: linear-gradient(180deg, #fff3b0, var(--gold), #f4a261);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 1.5px var(--ink); text-shadow: 2px 3px 0 rgba(0, 0, 0, .45);
+}
+.brand .bang { background: linear-gradient(180deg, #ff758f, var(--crimson)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.brand-wrapper, .p-brand { position: relative; display: inline-block; }
+.santa-hat { position: absolute; top: -22px; left: -20px; width: 44px; height: 44px; transform: rotate(-18deg); filter: drop-shadow(2px 3px 3px rgba(0, 0, 0, .45)); pointer-events: none; z-index: 5; }
+.xmas-subtitle {
+  display: inline-block; margin-top: 6px; padding: 3px 14px; border-radius: 999px;
+  background: rgba(230, 57, 70, .22); border: 1px solid rgba(255, 209, 92, .45); color: var(--gold);
+  font-family: "Baloo 2", sans-serif; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .25);
+}
+.badge, .q-num, .pre-num, .p-qnum {
+  display: inline-block; background: var(--crimson); color: #fff;
+  font-family: "Baloo 2", sans-serif; font-weight: 700; border-radius: 999px;
+  border: 2px solid var(--ink); box-shadow: 2px 2px 0 rgba(0, 0, 0, .45);
+}
+
+/* =====================================================================
+   FERNSEHER (Größen in vh, damit es auf jedem TV gleich aussieht)
+   ===================================================================== */
+.host { font-size: 2vh; }
+.host .fairy-lights { height: 4.5vh; }
+.host .bulb { width: 1.2vh; height: 1.8vh; margin-top: 1vh; }
+.host .screen { padding-top: 6vh; }
+.host .title { font-size: 7vh; margin-bottom: 4vh; -webkit-text-stroke-width: .2vh; }
+.brand-head { text-align: center; margin-bottom: 3.5vh; }
+.host .brand { font-size: 7.5vh; -webkit-text-stroke-width: .2vh; text-shadow: .25vh .35vh 0 rgba(0, 0, 0, .45); }
+.host .santa-hat { width: 6vh; height: 6vh; top: -3vh; left: -3vh; }
+.host .xmas-subtitle { font-size: 3vh; padding: .3vh 2vh; margin-top: .8vh; }
+.host .next { position: fixed; right: 2.5vw; bottom: 3vh; font-size: 3vh; z-index: 5; }
+.host .reset { position: fixed; right: 2vw; top: 12vh; z-index: 5; font-size: 1.7vh; }
+.host .fs { position: fixed; right: 2vw; top: 6vh; z-index: 5; font-size: 1.7vh; }
+.host .sound { position: fixed; left: 50%; top: 6vh; transform: translateX(-50%); z-index: 7; font-size: 2.6vh; background: var(--gold); color: var(--ink); }
+.status { position: fixed; left: 50%; top: 5.5vh; transform: translateX(-50%); z-index: 8; background: rgba(6, 21, 16, .9); border: 1px solid var(--edge); border-radius: 999px; padding: 0 1.5em; font-size: 2vh; line-height: 2.2; }
+.status:empty { display: none; }
+
+/* Lobby */
+.lobby { display: flex; width: 100%; max-width: 92vw; align-items: stretch; justify-content: center; }
+.join-card { display: flex; align-items: center; padding: 3vh; margin-right: 3vw; border-radius: 2vh; }
+.qr { width: 32vh; height: 32vh; background: #fff; border-radius: 1.2vh; border: .3vh solid var(--ink); overflow: hidden; display: flex; align-items: center; justify-content: center; color: #333; margin-right: 3vh; flex-shrink: 0; }
+.qr svg { width: 100%; height: 100%; display: block; }
+.join-text { text-align: left; font-size: 2.4vh; }
+.join-big { font-family: "Luckiest Guy", "Baloo 2", "Arial Black", sans-serif; font-size: 5.5vh; color: var(--gold); text-shadow: .25vh .3vh 0 rgba(0, 0, 0, .45); margin-bottom: 2vh; }
+.join-text > div:nth-child(2) { font-family: "Baloo 2", sans-serif; font-size: 3.2vh; font-weight: 700; line-height: 1.25; }
+.join-small { font-size: 2vh; margin-top: 2vh; }
+.players-box { flex: 1; max-width: 44vw; min-height: 38vh; padding: 3vh; border-radius: 2vh; }
+.players-box h2 { font-family: "Baloo 2", sans-serif; font-size: 3.8vh; font-weight: 800; margin-bottom: 2vh; }
+.players { display: flex; flex-wrap: wrap; justify-content: center; }
+.chip {
+  font-family: "Baloo 2", sans-serif; font-size: 3vh; font-weight: 700; color: var(--ink);
+  border: .25vh solid var(--ink); border-radius: 999px; padding: .1em .9em; margin: .6vh;
+  box-shadow: .3vh .3vh 0 rgba(0, 0, 0, .45); cursor: pointer; animation: pop .35s ease-out;
+}
+.chip:nth-child(4n+1) { background: var(--gold); }
+.chip:nth-child(4n+2) { background: var(--ice); }
+.chip:nth-child(4n+3) { background: var(--green); }
+.chip:nth-child(4n+4) { background: var(--crimson); color: #fff; }
+.chip.off { opacity: .35; }
+.mod-card { position: fixed; left: 2vw; bottom: 3vh; display: flex; align-items: center; border-radius: 1.5vh; padding: 1.2vh; font-size: 1.8vh; text-align: left; z-index: 3; }
+.mod-qr { width: 12vh; height: 12vh; background: #fff; border-radius: .6vh; overflow: hidden; margin-right: 1.5vh; flex-shrink: 0; }
+.mod-qr svg { width: 100%; height: 100%; display: block; }
+.mod-text { display: flex; flex-direction: column; max-width: 16vw; }
+.mod-text b { font-family: "Baloo 2", sans-serif; color: var(--gold); font-size: 2.2vh; }
+.mod-card .mod-on { display: none; }
+.mod-card.connected .mod-qr, .mod-card.connected .mod-off { display: none; }
+.mod-card.connected .mod-on { display: block; }
+
+/* Frage wird angekündigt */
+.pre-num { font-size: 3vh; padding: .4vh 2.2vh; margin-bottom: 4vh; }
+.pre-q { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 7vh; max-width: 85vw; line-height: 1.2; text-shadow: .2vh .3vh 0 rgba(0, 0, 0, .45); }
+.pre-bar { width: 60vw; height: 1.4vh; background: rgba(255, 255, 255, .15); border: .2vh solid var(--ink); border-radius: 99px; margin-top: 6vh; overflow: hidden; }
+.pre-bar div { height: 100%; width: 0; background: var(--gold); }
+@keyframes fill { to { width: 100%; } }
+
+/* Frage */
+#s-question { justify-content: flex-start; padding-top: 6vh; padding-bottom: 12vh; }
+.q-num { font-size: 2.2vh; padding: .3vh 1.8vh; }
+.q-text { font-family: "Baloo 2", sans-serif; font-weight: 700; font-size: 4.6vh; line-height: 1.25; color: var(--text); border-radius: 2vh; padding: 2.4vh 3vw 2vh; margin-top: 1.5vh; max-width: 92vw; text-shadow: .1vh .1vh 0 rgba(0, 0, 0, .35); }
+.q-info { font-size: 2.6vh; margin-top: 1.5vh; min-height: 3.2vh; max-width: 85vw; color: var(--gold); font-weight: 600; }
+.q-mid { flex: 1; width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0 3vw; min-height: 0; }
+.timer { width: 14vh; height: 14vh; border-radius: 50%; background: var(--gold); color: var(--ink); border: .35vh solid var(--ink); box-shadow: .4vh .4vh 0 rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; font-family: "Luckiest Guy", "Baloo 2", "Arial Black", sans-serif; font-size: 6.5vh; padding-top: .8vh; }
+.timer.urgent { background: var(--crimson); color: #fff; animation: pulse 1s infinite; }
+.answered { text-align: center; font-family: "Luckiest Guy", "Baloo 2", "Arial Black", sans-serif; font-size: 6.5vh; line-height: 1; width: 14vh; color: var(--gold); text-shadow: .25vh .3vh 0 rgba(0, 0, 0, .45); }
+.small-label { font-family: "Inter", sans-serif; font-size: 2vh; font-weight: 600; margin-top: .5vh; color: var(--dim); text-shadow: none; }
+.q-media { flex: 1; height: 100%; display: flex; align-items: center; justify-content: center; padding: 1vh; min-height: 0; }
+.q-media img { max-height: 30vh; max-width: 100%; border-radius: 1.5vh; border: .3vh solid var(--ink); }
+.q-emoji { font-size: 16vh; animation: sway 3s ease-in-out infinite; }
+.revealed .timer { visibility: hidden; }
+
+.answers { width: 100%; display: grid; grid-template-columns: 1fr 1fr; grid-gap: 1.6vh; }
+.ans {
+  display: flex; align-items: center; padding: 2.3vh 2.3vw; border-radius: 1.4vh;
+  font-family: "Baloo 2", sans-serif; font-size: 3.7vh; font-weight: 700; text-align: left; min-height: 12vh;
+  border: .3vh solid var(--ink); box-shadow: .5vh .5vh 0 rgba(0, 0, 0, .45);
+  transition: opacity .4s, transform .4s, box-shadow .4s;
+}
+.ans .shape { font-size: 5vh; width: 6vh; text-align: center; margin-right: 1.8vh; }
+.ans .atext { flex: 1; line-height: 1.15; }
+.ans .acount { font-family: "Luckiest Guy", "Baloo 2", "Arial Black", sans-serif; font-size: 4.5vh; margin-left: 1.5vh; padding-top: .6vh; }
+.ans.wrong { opacity: .28; }
+.ans.correct { transform: scale(1.02); box-shadow: 0 0 0 .6vh var(--green), 0 0 4vh 1vh rgba(74, 222, 128, .55); }
+.ans.correct .atext::after { content: "  ✔"; }
+
+.chart { display: flex; align-items: flex-end; justify-content: center; height: 100%; }
+.bar { background: none !important; color: var(--text) !important; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 9vw; margin: 0 1vw; }
+.bar-fill { width: 100%; border-radius: .8vh .8vh 0 0; border: .3vh solid var(--ink); border-bottom: 0; animation: grow .6s ease-out; transform-origin: bottom; }
+.bar.c0 .bar-fill { background: var(--c0); } .bar.c1 .bar-fill { background: var(--c1); }
+.bar.c2 .bar-fill { background: var(--c2); } .bar.c3 .bar-fill { background: var(--c3); }
+.bar:not(.ok) .bar-fill { opacity: .4; }
+.bar-n { font-family: "Luckiest Guy", "Baloo 2", "Arial Black", sans-serif; font-size: 4.5vh; }
+.bar-s { font-family: "Baloo 2", sans-serif; font-size: 3vh; padding: .5vh 0; font-weight: 800; }
+
+/* Zwischenstand */
+.board { width: 70vw; display: flex; flex-direction: column; }
+.row { display: flex; align-items: center; border-radius: 1.6vh; padding: 1.8vh 2.5vw; margin-bottom: 1.5vh; font-family: "Baloo 2", sans-serif; font-size: 4vh; font-weight: 700; animation: slide .5s ease-out backwards; }
+.row:first-child { background: var(--gold); color: var(--ink); border: .3vh solid var(--ink); }
+.rk { width: 6vh; text-align: center; font-family: "Luckiest Guy", "Baloo 2", "Arial Black", sans-serif; padding-top: .5vh; margin-right: 2vw; }
+.nm { flex: 1; text-align: left; }
+.plus { font-size: 2.6vh; color: var(--green); margin-right: 2vw; }
+.row:first-child .plus { color: #1b6b3a; }
+.sc { font-family: "Luckiest Guy", "Baloo 2", "Arial Black", sans-serif; padding-top: .5vh; }
+
+/* Siegerehrung */
+.podium { display: flex; align-items: flex-end; height: 55vh; }
+.pod { width: 22vw; margin: 0 1vw; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; opacity: 0; animation: rise .8s ease-out forwards; }
+.pod.empty { animation: none; }
+.pod-medal { font-size: 8vh; }
+.pod-name { font-family: "Baloo 2", sans-serif; font-size: 4.8vh; font-weight: 800; margin: 1vh 0 0; text-shadow: .2vh .3vh 0 rgba(0, 0, 0, .45); }
+.pod-score { font-size: 2.6vh; margin-bottom: 1.5vh; color: var(--dim); }
+.pod-block { width: 100%; color: var(--ink); font-family: "Luckiest Guy", "Baloo 2", "Arial Black", sans-serif; font-size: 9vh; border: .35vh solid var(--ink); border-bottom: 0; border-radius: 1.8vh 1.8vh 0 0; display: flex; align-items: center; justify-content: center; padding-top: 1vh; box-shadow: .5vh 0 0 rgba(0, 0, 0, .45); }
+.pod.p1 .pod-block { height: 26vh; background: var(--gold); }
+.pod.p2 .pod-block { height: 18vh; background: #dfe7ec; }
+.pod.p3 .pod-block { height: 12vh; background: #e0a96d; }
+.rest { margin-top: 3vh; display: flex; flex-wrap: wrap; justify-content: center; font-size: 2.6vh; max-width: 80vw; }
+.rest span { margin: .5vh 1.5vw; }
+.rest b { color: var(--gold); }
+
+@keyframes pop { from { transform: scale(.3); opacity: 0; } }
+@keyframes pulse { 50% { transform: scale(1.1); } }
+@keyframes sway { 50% { transform: rotate(6deg); } }
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes slide { from { transform: translateX(-30vw); opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(20vh); } to { opacity: 1; transform: none; } }
+
+/* =====================================================================
+   HANDYS (Gäste & Moderator)
+   ===================================================================== */
+.player { font-size: 18px; }
+.player .fairy-lights { height: 30px; }
+.player .bulb { width: 10px; height: 15px; margin-top: 7px; }
+.player .screen { padding: 86px 16px 20px; }
+.p-head { position: fixed; top: 0; left: 0; right: 0; z-index: 5; display: flex; justify-content: space-between; padding: 34px 18px 10px; background: rgba(6, 21, 16, .88); border-bottom: 1px solid var(--edge); font-family: "Baloo 2", sans-serif; font-weight: 700; font-size: 18px; }
+.p-head b { color: var(--gold); }
+.banner { position: fixed; top: 76px; left: 0; right: 0; z-index: 7; background: var(--crimson); border-bottom: 2px solid var(--ink); text-align: center; padding: 8px; font-weight: 700; font-size: 15px; }
+.p-brand { margin-bottom: 4px; }
+.p-logo { font-size: 40px; }
+.player .santa-hat { width: 36px; height: 36px; top: -18px; left: -16px; }
+.player .xmas-subtitle { font-size: 15px; margin-bottom: 22px; }
+.card { border-radius: 20px; padding: 24px 20px 20px; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 16px; text-align: left; }
+.card label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 14px; color: var(--dim); }
+.card input { font-family: "Baloo 2", sans-serif; font-size: 22px; font-weight: 700; padding: 10px 14px; border-radius: 10px; border: 1.5px solid var(--edge); background: #0b2119; color: var(--text); width: 100%; }
+.card input:focus { outline: none; border-color: var(--gold); }
+.btn.big { font-size: 22px; padding: 12px; width: 100%; }
+.player h2 { font-family: "Baloo 2", sans-serif; font-size: 30px; font-weight: 800; margin: 10px 0; text-shadow: 1px 2px 0 rgba(0, 0, 0, .4); }
+.player p { color: var(--dim); max-width: 340px; }
+.big-emoji { font-size: 84px; line-height: 1.1; }
+.p-qnum { font-size: 15px; padding: 2px 14px; margin-bottom: 10px; }
+#p-question { justify-content: flex-start; }
+.p-tbar { width: 100%; height: 10px; background: rgba(255, 255, 255, .12); border: 1.5px solid var(--ink); border-radius: 99px; overflow: hidden; margin-bottom: 14px; }
+.p-tbar div { height: 100%; background: var(--gold); width: 100%; transition: width .1s linear; }
+.p-answers { flex: 1; width: 100%; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 12px; }
+.p-answers.n2 { grid-template-columns: 1fr; }
+.p-answers.n3 .pans:last-child { grid-column: span 2; }
+.pans { font-family: "Baloo 2", sans-serif; border: 2.5px solid var(--ink); border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px; box-shadow: 4px 4px 0 rgba(0, 0, 0, .45); cursor: pointer; }
+.pans:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 rgba(0, 0, 0, .45); }
+.pans .shape { font-size: 54px; line-height: 1; }
+.pans .ptext { font-size: 16px; font-weight: 700; line-height: 1.15; }
+.chosen { width: 110px; height: 110px; border-radius: 22px; background: var(--gold); color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 4px 0 rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; font-size: 60px; margin-bottom: 14px; }
+#p-result.ok { background: rgba(31, 122, 70, .92); }
+#p-result.bad { background: rgba(176, 36, 49, .9); }
+#p-result h2 { font-family: "Luckiest Guy", "Baloo 2", "Arial Black", sans-serif; font-weight: 400; font-size: 40px; letter-spacing: .5px; }
+.r-points { font-family: "Luckiest Guy", "Baloo 2", "Arial Black", sans-serif; font-size: 46px; color: var(--gold); text-shadow: 2px 3px 0 rgba(0, 0, 0, .45); }
+.r-streak { font-weight: 700; margin: 8px 0; min-height: 1em; }
+#p-result p, #p-final p { color: var(--text); }
+#p-final h2 { font-family: "Luckiest Guy", "Baloo 2", "Arial Black", sans-serif; font-weight: 400; font-size: 36px; color: var(--gold); letter-spacing: .5px; }
+.spinner { width: 54px; height: 54px; border: 6px solid rgba(255, 255, 255, .2); border-top-color: var(--gold); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 16px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#p-error .btn { margin-top: 20px; }
+
+/* Moderator */
+.mod .m-main { justify-content: flex-start; padding: 0 14px 30px; overflow-y: auto; text-align: left; align-items: stretch; }
+.m-head { display: flex; justify-content: space-between; padding: 40px 4px 10px; font-family: "Baloo 2", sans-serif; font-weight: 700; color: var(--dim); }
+.m-phase { font-family: "Baloo 2", sans-serif; font-size: 22px; font-weight: 800; margin: 2px 0 12px; color: var(--gold); }
+.m-q { padding: 16px 14px 14px; margin-bottom: 12px; }
+.m-qtext { font-family: "Baloo 2", sans-serif; font-weight: 700; font-size: 18px; line-height: 1.3; margin-bottom: 10px; }
+.m-answers { display: flex; flex-direction: column; gap: 6px; }
+.m-ans { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: 10px; border: 2px solid var(--ink); font-family: "Baloo 2", sans-serif; font-size: 16px; font-weight: 700; opacity: .4; }
+.m-ans.ok { opacity: 1; box-shadow: 0 0 0 3px var(--green); }
+.m-info { margin-top: 10px; color: var(--gold); font-size: 15px; font-weight: 600; }
+.m-progress { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 12px; }
+.m-next { background: var(--gold); color: var(--ink); flex-shrink: 0; }
+.m-next:disabled { opacity: .45; }
+.m-sub { margin: 22px 0 8px; font-family: "Baloo 2", sans-serif; font-size: 18px; }
+.m-sub small { font-family: "Inter", sans-serif; font-weight: 500; color: var(--dim); font-size: 13px; }
+.m-players { display: flex; flex-direction: column; gap: 6px; }
+.m-pl { font: inherit; color: var(--text); display: flex; gap: 10px; align-items: center; background: linear-gradient(180deg, var(--card), var(--card-2)); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; text-align: left; font-size: 16px; }
+.m-pl.off { opacity: .5; }
+.m-rk { width: 28px; font-family: "Baloo 2", sans-serif; font-weight: 700; color: var(--gold); }
+.m-nm { flex: 1; }
+.m-sc { font-family: "Baloo 2", sans-serif; font-weight: 800; }
+.m-reset { margin-top: 24px; flex-shrink: 0; }
+.m-err { color: var(--red); font-weight: 700; min-height: 1em; }
+
+/* Diagnose-Protokoll (?debug=1) */
+#dbg { position: fixed; left: 0; right: 0; bottom: 0; max-height: 38vh; overflow: auto; z-index: 99; margin: 0; padding: 6px 8px; background: rgba(0, 0, 0, .85); color: #9f9; font: 11px/1.35 monospace; white-space: pre-wrap; word-break: break-all; pointer-events: none; }
+.host #dbg { font-size: 1.4vh; left: auto; right: 0; bottom: 13vh; width: 42vw; max-height: 30vh; z-index: 4; background: rgba(0, 0, 0, .7); border-top-left-radius: 1vh; }
+.brand-head .xmas-subtitle { display: table; margin: .8vh auto 0; }
+.mod .m-main > * { flex-shrink: 0; }
