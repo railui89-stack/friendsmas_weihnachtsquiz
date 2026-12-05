@@ -11,7 +11,7 @@
 //  Weglassen = automatisch zur Halbzeit.
 // =====================================================================
 var QUIZ = {
-  title: "Das große Weihnachtsquiz",          // ohne Emojis (Schrift mit Farbverlauf)
+  title: "Das große Friendsmas-Quiz",          // ohne Emojis (Schrift mit Farbverlauf)
   subtitle: "🎄 X-Mas Special Edition ❄️",
   defaultTime: 20,
   leaderboardAfter: [10],
